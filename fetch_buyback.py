@@ -9,6 +9,7 @@ import yfinance as yf
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
 CACHE_FILE = "sent_buybacks.json"
+DATA_FILE = "buyback_data.json"
 
 def load_cache():
     if os.path.exists(CACHE_FILE):
@@ -58,7 +59,6 @@ def is_upcoming_or_active(close_date_str, record_date_str):
 def get_stock_info_from_yf(company_name):
     """Yahoo Finance থেকে বর্তমান দাম (CMP) এবং আনুমানিক Buyback % হিসাবের জন্য Total Shares নেওয়ার চেষ্টা করে"""
     try:
-        # নাম থেকে অপ্রয়োজনীয় শব্দ বাদ দিয়ে সার্চ
         clean_name = re.sub(r'\b(Limited|Ltd\.?|India|Holdings|Corp\.?)\b', '', company_name, flags=re.IGNORECASE).strip()
         search_url = f"https://query2.finance.yahoo.com/v1/finance/search?q={clean_name}&quotesCount=3"
         headers = {"User-Agent": "Mozilla/5.0"}
@@ -160,29 +160,43 @@ def main():
         print("Trying NSE fallback...")
         buybacks = fetch_from_nse()
 
+    display_list = []
     new_alerts = 0
     for bb in buybacks:
+        ticker_sym, cmp_val, total_shares = get_stock_info_from_yf(bb["company"])
+        cmp_text = f"₹{cmp_val:,.2f}" if cmp_val else "N/A"
+        
+        bb_pct_text = "PDF চেক করুন"
+        try:
+            price_num = float(re.sub(r'[^\d.]', '', bb["price"]))
+            size_match = re.search(r'([\d,.]+)', bb["size"])
+            if price_num > 0 and size_match and total_shares:
+                size_val = float(size_match.group(1).replace(",", ""))
+                if "cr" in bb["size"].lower():
+                    bb_shares = (size_val * 10_000_000) / price_num
+                    pct = (bb_shares / total_shares) * 100
+                    bb_pct_text = f"~{pct:.2f}%"
+        except Exception:
+            pass
+
+        screener_link = f"https://www.screener.in/company/{ticker_sym}/" if ticker_sym else "https://www.screener.in/"
+
+        display_list.append({
+            "company": bb["company"],
+            "type": bb["type"],
+            "price": bb["price"],
+            "cmp": cmp_text,
+            "size": bb["size"],
+            "buyback_pct": bb_pct_text,
+            "record_date": bb["record_date"],
+            "open_date": bb["open_date"],
+            "close_date": bb["close_date"],
+            "screener_link": screener_link,
+            "source": bb["source"]
+        })
+
         uid = f"{bb['company']}_{bb['record_date']}_{bb['price']}".replace(" ", "")
         if uid not in sent_cache:
-            # Yahoo Finance থেকে CMP এবং Total Shares এনে Buyback % হিসাবের চেষ্টা
-            ticker_sym, cmp_val, total_shares = get_stock_info_from_yf(bb["company"])
-            cmp_text = f"₹{cmp_val:,.2f}" if cmp_val else "N/A"
-            
-            # সাইজ (Cr) ও প্রাইস থেকে আনুমানিক Buyback % হিসাব
-            bb_pct_text = "PDF চেক করুন"
-            try:
-                price_num = float(re.sub(r'[^\d.]', '', bb["price"]))
-                size_match = re.search(r'([\d,.]+)', bb["size"])
-                if price_num > 0 and size_match and total_shares:
-                    size_val = float(size_match.group(1).replace(",", ""))
-                    if "cr" in bb["size"].lower():
-                        bb_shares = (size_val * 10_000_000) / price_num
-                        pct = (bb_shares / total_shares) * 100
-                        bb_pct_text = f"~{pct:.2f}%"
-            except Exception:
-                pass
-
-            screener_link = f"https://www.screener.in/company/{ticker_sym}/" if ticker_sym else "https://www.screener.in/"
             tag = "📌 <b>চলমান/আসন্ন বাইব্যাক</b>" if is_first_run else "🚨 <b>নতুন বাইব্যাক অ্যালার্ট!</b>"
 
             msg = (
@@ -202,6 +216,12 @@ def main():
             if send_telegram_message(msg):
                 sent_cache.append(uid)
                 new_alerts += 1
+
+    with open(DATA_FILE, "w", encoding="utf-8") as f:
+        json.dump({
+            "updated_at": datetime.now().strftime("%d %b %Y, %I:%M %p"),
+            "buybacks": display_list
+        }, f, indent=2, ensure_ascii=False)
 
     if len(sent_cache) > 200:
         sent_cache = sent_cache[-200:]

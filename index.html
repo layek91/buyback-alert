@@ -37,7 +37,9 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.88rem;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.85rem;
       color: var(--muted);
     }
     .dot {
@@ -61,7 +63,9 @@
       justify-content: space-between;
       align-items: flex-start;
       gap: 8px;
-      margin-bottom: 10px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
     }
     .company-name { font-size: 1.05rem; font-weight: 700; color: #111827; }
     .badge {
@@ -76,11 +80,27 @@
     .grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 8px 12px;
+      gap: 10px 12px;
       font-size: 0.88rem;
     }
     .label { color: var(--muted); font-size: 0.78rem; }
-    .value { font-weight: 600; }
+    .value { font-weight: 600; color: #111827; }
+    .card-footer {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+    }
+    .link-btn {
+      color: var(--primary);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .link-btn:hover { text-decoration: underline; }
+    .source { color: var(--muted); font-size: 0.78rem; }
     .empty {
       text-align: center;
       padding: 28px 16px;
@@ -120,7 +140,7 @@
   </div>
 
   <script>
-    const DATA_FILE = './buyback_data.json'; // আপনার JSON ফাইলের নাম আলাদা হলে এখানে পরিবর্তন করুন
+    const DATA_FILE = './buyback_data.json';
 
     async function loadBuybacks() {
       const content = document.getElementById('content');
@@ -131,7 +151,7 @@
         if (!res.ok) throw new Error('JSON file not found');
         const data = await res.json();
 
-        const items = Array.isArray(data) ? data : (data.buybacks || data.items || []);
+        const items = Array.isArray(data) ? data : (data.buybacks || []);
         updated.textContent = data.updated_at ? `আপডেট: ${data.updated_at}` : 'লাইভ';
 
         if (!items.length) {
@@ -142,23 +162,29 @@
         content.innerHTML = items.map(item => `
           <div class="card">
             <div class="card-top">
-              <div class="company-name">${item.company || item.name || 'অজানা কোম্পানি'}</div>
-              <span class="badge">${item.type || item.status || 'Buyback'}</span>
+              <div class="company-name">${item.company || 'অজানা কোম্পানি'}</div>
+              <span class="badge">${item.type || 'Buyback'}</span>
             </div>
             <div class="grid">
-              <div><div class="label">অফার প্রাইস</div><div class="value">${item.buyback_price || item.price || '-'}</div></div>
+              <div><div class="label">অফার প্রাইস</div><div class="value">${item.price || '-'}</div></div>
+              <div><div class="label">বর্তমান দাম (CMP)</div><div class="value">${item.cmp || 'N/A'}</div></div>
+              <div><div class="label">বাইব্যাক সাইজ</div><div class="value">${item.size || '-'}</div></div>
+              <div><div class="label">Buyback % (আনুমানিক)</div><div class="value">${item.buyback_pct || '-'}</div></div>
               <div><div class="label">রেকর্ড ডেট</div><div class="value">${item.record_date || '-'}</div></div>
-              <div><div class="label">ওপেন ডেট</div><div class="value">${item.open_date || '-'}</div></div>
-              <div><div class="label">ক্লোজ ডেট</div><div class="value">${item.close_date || '-'}</div></div>
+              <div><div class="label">ওপেন - ক্লোজ</div><div class="value">${item.open_date || '-'} থেকে ${item.close_date || '-'}</div></div>
+            </div>
+            <div class="card-footer">
+              <a class="link-btn" href="${item.screener_link || 'https://www.screener.in/'}" target="_blank" rel="noopener">Screener.in দেখুন &rarr;</a>
+              <span class="source">Source: ${item.source || 'Web'}</span>
             </div>
           </div>
         `).join('');
       } catch (e) {
-        updated.textContent = 'টেলিগ্রাম মোড';
+        updated.textContent = 'অপেক্ষমাণ';
         content.innerHTML = `
           <div class="empty">
-            <strong>টেলিগ্রাম অ্যালার্ট সফলভাবে সেটআপ করা আছে।</strong><br/><br/>
-            এই পেজে ডেটা দেখাতে চাইলে আপনার রিপোজিটরিতে <code>buyback_data.json</code> ফাইলটি যুক্ত করুন। না থাকলেও টেলিগ্রামে অ্যালার্ট ঠিকমতো কাজ করবে।
+            <strong>ড্যাশবোর্ড প্রস্তুত!</strong><br/><br/>
+            GitHub Actions একবার রান করলেই এখানে <code>buyback_data.json</code> তৈরি হয়ে যাবে এবং সব বাইব্যাকের তালিকা দেখাবে।
           </div>`;
       }
     }

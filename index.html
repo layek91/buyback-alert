@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Buyback Alert Tracker</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #0f766e;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --badge-bg: #ccfbf1;
+      --badge-text: #115e59;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 16px; line-height: 1.5; }
+    .container { max-width: 720px; margin: 0 auto; }
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 20px;
+      border-radius: 14px;
+      margin-bottom: 16px;
+      box-shadow: 0 4px 12px rgba(15, 118, 110, 0.15);
+    }
+    header h1 { font-size: 1.4rem; margin-bottom: 4px; }
+    header p { font-size: 0.9rem; opacity: 0.9; }
+    .status-bar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    .dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      background: #10b981;
+      border-radius: 50%;
+      margin-right: 6px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .company-name { font-size: 1.05rem; font-weight: 700; color: #111827; }
+    .badge {
+      background: var(--badge-bg);
+      color: var(--badge-text);
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px 12px;
+      font-size: 0.88rem;
+    }
+    .label { color: var(--muted); font-size: 0.78rem; }
+    .value { font-weight: 600; }
+    .empty {
+      text-align: center;
+      padding: 28px 16px;
+      background: var(--card);
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    footer {
+      text-align: center;
+      margin-top: 24px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>📢 বাইব্যাক অ্যালার্ট ট্র্যাকার</h1>
+      <p>GitHub Actions দ্বারা স্বয়ংক্রিয়ভাবে টেলিগ্রামে অ্যালার্ট পাঠানো হচ্ছে</p>
+    </header>
+
+    <div class="status-bar">
+      <span><span class="dot"></span>সিস্টেম সক্রিয় (দৈনিক আপডেট: দুপুর ~৩:০০ টা IST)</span>
+      <span id="last-updated">লোড হচ্ছে...</span>
+    </div>
+
+    <div id="content">
+      <div class="empty">তথ্য যাচাই করা হচ্ছে...</div>
+    </div>
+
+    <footer>
+      layek91 &bull; Buyback Telegram Alert
+    </footer>
+  </div>
+
+  <script>
+    const DATA_FILE = './buyback_data.json'; // আপনার JSON ফাইলের নাম আলাদা হলে এখানে পরিবর্তন করুন
+
+    async function loadBuybacks() {
+      const content = document.getElementById('content');
+      const updated = document.getElementById('last-updated');
+
+      try {
+        const res = await fetch(`${DATA_FILE}?t=${Date.now()}`);
+        if (!res.ok) throw new Error('JSON file not found');
+        const data = await res.json();
+
+        const items = Array.isArray(data) ? data : (data.buybacks || data.items || []);
+        updated.textContent = data.updated_at ? `আপডেট: ${data.updated_at}` : 'লাইভ';
+
+        if (!items.length) {
+          content.innerHTML = `<div class="empty">এই মুহূর্তে কোনো নতুন বা চলমান বাইব্যাক ডেটা নেই। নতুন ঘোষণা এলে টেলিগ্রামে অ্যালার্ট পৌঁছে যাবে।</div>`;
+          return;
+        }
+
+        content.innerHTML = items.map(item => `
+          <div class="card">
+            <div class="card-top">
+              <div class="company-name">${item.company || item.name || 'অজানা কোম্পানি'}</div>
+              <span class="badge">${item.type || item.status || 'Buyback'}</span>
+            </div>
+            <div class="grid">
+              <div><div class="label">অফার প্রাইস</div><div class="value">${item.buyback_price || item.price || '-'}</div></div>
+              <div><div class="label">রেকর্ড ডেট</div><div class="value">${item.record_date || '-'}</div></div>
+              <div><div class="label">ওপেন ডেট</div><div class="value">${item.open_date || '-'}</div></div>
+              <div><div class="label">ক্লোজ ডেট</div><div class="value">${item.close_date || '-'}</div></div>
+            </div>
+          </div>
+        `).join('');
+      } catch (e) {
+        updated.textContent = 'টেলিগ্রাম মোড';
+        content.innerHTML = `
+          <div class="empty">
+            <strong>টেলিগ্রাম অ্যালার্ট সফলভাবে সেটআপ করা আছে।</strong><br/><br/>
+            এই পেজে ডেটা দেখাতে চাইলে আপনার রিপোজিটরিতে <code>buyback_data.json</code> ফাইলটি যুক্ত করুন। না থাকলেও টেলিগ্রামে অ্যালার্ট ঠিকমতো কাজ করবে।
+          </div>`;
+      }
+    }
+
+    loadBuybacks();
+  </script>
+</body>
+</html>

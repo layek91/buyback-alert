@@ -1,18 +1,4 @@
 {
-  "updated_at": "01 Jan 2027, 10:15 AM",
-  "buybacks": [
-    {
-      "company": "Kama Holdings Limited",
-      "type": "Tender/Open",
-      "price": "Buy Back",
-      "cmp": "N/A",
-      "size": "Check Announcement",
-      "buyback_pct": "PDF চেক করুন",
-      "record_date": "01-Jan-2027",
-      "open_date": "TBA",
-      "close_date": "TBA",
-      "screener_link": "https://www.screener.in/",
-      "source": "NSE India"
-    }
-  ]
+  "updated_at": "02 Jan 2027, 10:03 AM",
+  "buybacks": []
 }
